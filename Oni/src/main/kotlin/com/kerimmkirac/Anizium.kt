@@ -37,8 +37,6 @@ class Anizium : MainAPI() {
         MainPageData("Öne Çıkanlar", "home:top"),
         MainPageData("Popüler Animeler", "home:middle"),
         MainPageData("Gündemdeki Animeler", "home:lower"),
-        MainPageData("Özel Listeler", "home:special"),
-        MainPageData("Takvim / Yakında Gelecekler", "/page/calendar"),
         MainPageData("Aksiyon", "genre:Aksiyon"),
         MainPageData("Macera", "genre:Macera"),
         MainPageData("Komedi", "genre:Komedi"),
@@ -85,7 +83,6 @@ class Anizium : MainAPI() {
             "top" -> listOf("settlement_top", "top", "featured")
             "middle" -> listOf("settlement_middle", "middle", "popular")
             "lower" -> listOf("settlement_lower", "lower", "trending")
-            "special" -> listOf("special_list", "special", "specialList")
             else -> emptyList()
         }
         return keys.asSequence().mapNotNull { root.get(it) }.firstOrNull() ?: root
