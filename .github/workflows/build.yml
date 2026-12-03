@@ -9,6 +9,14 @@ on:
       - 'settings.gradle.kts'
       - 'gradle.properties'
       - '.github/workflows/build.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Oni/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 permissions:
@@ -72,7 +80,7 @@ jobs:
           p = pathlib.Path('Anizium.cs3')
           h = hashlib.sha256(p.read_bytes()).hexdigest()
           item = {
-              'url': 'https://raw.githubusercontent.com/anisector/Oni/refs/heads/main/Anizium.cs3',
+              'url': 'https://raw.githubusercontent.com/anisector/Zuka/refs/heads/main/Anizium.cs3',
               'status': 1,
               'version': int(os.environ['PLUGIN_VERSION']),
               'name': 'Anizium',
@@ -80,7 +88,7 @@ jobs:
               'authors': ['kerimmkirac', 'ByAyzen', 'anisector'],
               'description': 'Anizium current official app API routes CloudStream provider.',
               'fileSize': p.stat().st_size,
-              'repositoryUrl': 'https://github.com/anisector/Oni',
+              'repositoryUrl': 'https://github.com/anisector/Zuka',
               'language': 'tr',
               'tvTypes': ['AnimeMovie', 'Anime'],
               'iconUrl': 'https://anizium.co/assets/images/logo.png',
@@ -92,16 +100,17 @@ jobs:
           cat > repo.json <<'JSON'
           {
             "iconUrl": "https://anizium.co/assets/images/logo.png",
-            "name": "Oni",
+            "name": "Zuka",
             "description": "Anizium CloudStream provider",
             "manifestVersion": 1,
             "pluginLists": [
-              "https://raw.githubusercontent.com/anisector/Oni/refs/heads/main/plugins.json"
+              "https://raw.githubusercontent.com/anisector/Zuka/refs/heads/main/plugins.json"
             ]
           }
           JSON
 
       - name: Publish fresh plugin files
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail
