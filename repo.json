@@ -1,0 +1,9 @@
+{
+  "iconUrl": "https://anizium.co/assets/images/logo.png",
+  "name": "Zuka",
+  "description": "Anizium CloudStream provider",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "https://raw.githubusercontent.com/anisector/Zuka/refs/heads/main/plugins.json"
+  ]
+}
