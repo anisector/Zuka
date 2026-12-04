@@ -11,7 +11,7 @@
       "anisector"
     ],
     "description": "Anizium current official app API routes CloudStream provider.",
-    "fileSize": 45140,
+    "fileSize": 47576,
     "repositoryUrl": "https://github.com/anisector/Zuka",
     "language": "tr",
     "tvTypes": [
@@ -20,6 +20,6 @@
     ],
     "iconUrl": "https://anizium.co/assets/images/logo.png",
     "apiVersion": 1,
-    "fileHash": "sha256-052a86857444b487048a7fd12e1bae3a99f6a5f550ff3c41e958483cad797570"
+    "fileHash": "sha256-b0e507619e651ff660d5d14c479c884e6b779bb0491d1bf09c8c59d1f0d7ed92"
   }
 ]
