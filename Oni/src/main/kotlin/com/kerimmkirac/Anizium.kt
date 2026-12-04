@@ -173,6 +173,7 @@ class Anizium : MainAPI() {
         ) ?: "series").lowercase()
         val tmdb = AniziumApi.text(root, "tmdb_id", "tmdbId", "tmdb") ?: ""
         val episodes = buildEpisodes(root, animeId, tmdb)
+        val recommendations = similarAnime(root, animeId, url)
 
         val isMovie = AniziumApi.bool(root, "isMovie", "is_movie") == true ||
             type.contains("movie") || type == "film"
@@ -183,13 +184,51 @@ class Anizium : MainAPI() {
                 posterUrl = poster
                 this.plot = plot
                 this.year = year
+                this.recommendations = recommendations
             }
         } else {
             newTvSeriesLoadResponse(title, url, TvType.Anime, episodes) {
                 posterUrl = poster
                 this.plot = plot
                 this.year = year
+                this.recommendations = recommendations
             }
+        }
+    }
+
+    private suspend fun similarAnime(root: JsonNode, animeId: String, currentUrl: String): List<SearchResponse> {
+        fun usable(items: List<JsonNode>): List<SearchResponse> = items
+            .mapNotNull { it.asSearchResponse() }
+            .distinctBy { it.url }
+            .filterNot {
+                val candidateId = it.url.substringAfterLast('/').substringBefore('?')
+                it.url == currentUrl || candidateId == animeId
+            }
+
+        val embedded = usable(
+            collectArrays(
+                root, "similar", "similarAnime", "similar_anime", "similarAnimes", "similar_animes",
+                "recommendations", "recommended", "related", "relatedAnime", "related_anime", "suggestions",
+            ),
+        )
+        if (embedded.isNotEmpty()) return embedded
+
+        val id = AniziumApi.encode(animeId)
+        val paths = listOf("/anime/similar?id=$id", "/anime/similar?anime_id=$id")
+        for (path in paths) {
+            val node = AniziumApi.getJson(path) ?: continue
+            val candidates = usable(extractItems(AniziumApi.unwrap(node)))
+            if (candidates.isNotEmpty()) return candidates
+        }
+        return emptyList()
+    }
+
+    private fun normalizeImageUrl(value: String?): String? {
+        val image = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return when {
+            image.startsWith("https://", true) || image.startsWith("http://", true) -> image
+            image.startsWith("//") -> "https:$image"
+            else -> "${AniziumApi.WEB}/${image.trimStart('/')}"
         }
     }
 
@@ -238,10 +277,19 @@ class Anizium : MainAPI() {
             node, "name_tr", "nameTr", "name", "title", "episodeTitle", "episode_name", "epName",
         ) ?: "Bölüm $epNo"
         val ref = EpisodeRef(animeId, tmdb, seasonNo, epNo, epId, false)
+        val thumbnail = normalizeImageUrl(
+            AniziumApi.text(
+                node,
+                "thumbnailUrl", "thumbnail_url", "thumbnail", "episodeThumbnail", "episode_thumbnail",
+                "episodeImage", "episode_image", "imageUrl", "image_url", "image", "posterUrl", "poster_url",
+                "poster", "stillUrl", "still_url", "still", "coverUrl", "cover_url", "cover",
+            ),
+        )
         target.add(newEpisode(mapper.writeValueAsString(ref)) {
             name = title
             episode = epNo
             season = seasonNo
+            posterUrl = thumbnail
         })
     }
 
