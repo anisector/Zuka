@@ -224,12 +224,66 @@ class Anizium : MainAPI() {
     }
 
     private fun normalizeImageUrl(value: String?): String? {
-        val image = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val image = value?.trim()
+            ?.replace("\\/", "/")
+            ?.replace("&amp;", "&")
+            ?.takeUnless { it.isEmpty() || it.lowercase() in setOf("null", "none", "undefined", "n/a") }
+            ?: return null
         return when {
+            image.startsWith("data:image/", true) -> image
             image.startsWith("https://", true) || image.startsWith("http://", true) -> image
             image.startsWith("//") -> "https:$image"
-            else -> "${AniziumApi.WEB}/${image.trimStart('/')}"
+            Regex("^[a-z0-9.-]+\\.[a-z]{2,}(/|$)", RegexOption.IGNORE_CASE).containsMatchIn(image) ->
+                "https://$image"
+            else -> "${AniziumApi.WEB_APP.trimEnd('/')}/${image.trimStart('/')}"
         }
+    }
+
+    private fun imageValue(node: JsonNode?, depth: Int = 0): String? {
+        if (node == null || depth > 6) return null
+        if (node.isTextual) {
+            val value = node.asText().trim()
+            return value.takeIf {
+                it.isNotEmpty() && (it.contains('/') || it.contains('.') || it.startsWith("data:image/", true))
+            }
+        }
+        if (node.isArray) {
+            val values = node.elements()
+            while (values.hasNext()) imageValue(values.next(), depth + 1)?.let { return it }
+            return null
+        }
+        if (node.isObject) {
+            val preferred = listOf(
+                "url", "src", "href", "original", "original_url", "large", "medium", "path", "file",
+                "thumbnail", "thumbnailUrl", "image", "image_url", "poster", "default", "full", "link",
+            )
+            for (key in preferred) imageValue(node.get(key), depth + 1)?.let { return it }
+            val fields = node.fields()
+            while (fields.hasNext()) {
+                val child = fields.next().value
+                if (child.isContainerNode) imageValue(child, depth + 1)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun findEpisodeThumbnail(node: JsonNode, depth: Int = 0): String? {
+        if (depth > 6) return null
+        val keys = listOf(
+            "epThumb", "ep_thumb", "episodeThumb", "episode_thumb", "episodePoster", "episode_poster",
+            "thumbnailUrl", "thumbnail_url", "thumbnail", "episodeThumbnail", "episode_thumbnail",
+            "episodeImage", "episode_image", "imageUrl", "image_url", "image", "posterUrl", "poster_url",
+            "poster", "stillUrl", "still_url", "still", "coverUrl", "cover_url", "cover",
+        )
+        if (node.isObject) {
+            for (key in keys) imageValue(node.get(key))?.let { return it }
+            val fields = node.fields()
+            while (fields.hasNext()) findEpisodeThumbnail(fields.next().value, depth + 1)?.let { return it }
+        } else if (node.isArray) {
+            val values = node.elements()
+            while (values.hasNext()) findEpisodeThumbnail(values.next(), depth + 1)?.let { return it }
+        }
+        return null
     }
 
     internal fun buildEpisodes(root: JsonNode, animeId: String, tmdb: String): List<Episode> {
@@ -281,15 +335,7 @@ class Anizium : MainAPI() {
             "overview", "description", "synopsis", "summary", "plot",
         )
         val ref = EpisodeRef(animeId, tmdb, seasonNo, epNo, epId, false)
-        val thumbnail = normalizeImageUrl(
-            AniziumApi.text(
-                node,
-                "epThumb", "ep_thumb", "episodeThumb", "episode_thumb", "episodePoster", "episode_poster",
-                "thumbnailUrl", "thumbnail_url", "thumbnail", "episodeThumbnail", "episode_thumbnail",
-                "episodeImage", "episode_image", "imageUrl", "image_url", "image", "posterUrl", "poster_url",
-                "poster", "stillUrl", "still_url", "still", "coverUrl", "cover_url", "cover",
-            ),
-        )
+        val thumbnail = normalizeImageUrl(findEpisodeThumbnail(node))
         target.add(newEpisode(mapper.writeValueAsString(ref)) {
             name = title
             episode = epNo
