@@ -241,17 +241,28 @@ class Anizium : MainAPI() {
 
     private fun imageValue(node: JsonNode?, depth: Int = 0): String? {
         if (node == null || depth > 6) return null
-        if (node.isTextual) return node.asText().trim().takeIf { it.isNotEmpty() }
+        if (node.isTextual) {
+            val value = node.asText().trim()
+            return value.takeIf {
+                it.isNotEmpty() && (it.contains('/') || it.contains('.') || it.startsWith("data:image/", true))
+            }
+        }
         if (node.isArray) {
             val values = node.elements()
             while (values.hasNext()) imageValue(values.next(), depth + 1)?.let { return it }
             return null
         }
         if (node.isObject) {
-            val preferred = listOf("url", "src", "href", "original", "large", "medium", "path", "file", "value")
+            val preferred = listOf(
+                "url", "src", "href", "original", "original_url", "large", "medium", "path", "file",
+                "thumbnail", "thumbnailUrl", "image", "image_url", "poster", "default", "full", "link",
+            )
             for (key in preferred) imageValue(node.get(key), depth + 1)?.let { return it }
             val fields = node.fields()
-            while (fields.hasNext()) imageValue(fields.next().value, depth + 1)?.let { return it }
+            while (fields.hasNext()) {
+                val child = fields.next().value
+                if (child.isContainerNode) imageValue(child, depth + 1)?.let { return it }
+            }
         }
         return null
     }
