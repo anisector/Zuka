@@ -232,21 +232,58 @@ class Anizium : MainAPI() {
         }
     }
 
+    private fun episodeCover(
+        root: JsonNode,
+        seasonNode: JsonNode,
+        episodeNode: JsonNode,
+        seasonNo: Int,
+        episodeNo: Int,
+        order: Int,
+    ): String? {
+        val imageFields = arrayOf(
+            "thumbnailUrl", "thumbnail_url", "thumbnail", "episodeThumbnail", "episode_thumbnail",
+            "episodeImage", "episode_image", "imageUrl", "image_url", "image", "posterUrl", "poster_url",
+            "poster", "stillUrl", "still_url", "still", "coverUrl", "cover_url", "cover", "url", "src",
+        )
+        AniziumApi.text(episodeNode, *imageFields)?.let { return normalizeImageUrl(it) }
+
+        val names = arrayOf("episodeCovers", "episode_covers", "episodeCover", "episode_cover")
+        val covers = (collectArrays(root, *names) + collectArrays(seasonNode, *names))
+            .distinctBy { it.toString() }
+        val episodeId = AniziumApi.text(episodeNode, "ID", "id", "episodeId", "episode_id")
+        val matched = covers.firstOrNull { cover ->
+            if (!cover.isObject) return@firstOrNull false
+            val coverId = AniziumApi.text(cover, "ID", "id", "episodeId", "episode_id")
+            if (!episodeId.isNullOrBlank() && coverId == episodeId) return@firstOrNull true
+            val coverEpisode = AniziumApi.int(
+                cover, "episode", "episodeNumber", "episode_number", "episodeNo", "number",
+            )
+            val coverSeason = AniziumApi.int(cover, "season", "seasonNumber", "season_number")
+            coverEpisode == episodeNo && (coverSeason == null || coverSeason == seasonNo)
+        }
+        val entry = matched ?: covers.getOrNull(order)
+        val value = if (entry?.isTextual == true) entry.asText() else AniziumApi.text(entry, *imageFields)
+        return normalizeImageUrl(value)
+    }
+
     internal fun buildEpisodes(root: JsonNode, animeId: String, tmdb: String): List<Episode> {
         val out = mutableListOf<Episode>()
         val seen = mutableSetOf<String>()
         val seasons = collectArrays(root, "seasons", "seasonsArray", "season_list", "seasonList")
+        var coverOrder = 0
 
         for (seasonNode in seasons) {
             val seasonNo = AniziumApi.int(
                 seasonNode, "number", "season", "seasonNumber", "season_number", "sNum",
             ) ?: 1
-            for (ep in episodeNodes(seasonNode)) addEpisode(out, seen, ep, animeId, tmdb, seasonNo)
+            for (ep in episodeNodes(seasonNode)) {
+                addEpisode(out, seen, ep, animeId, tmdb, seasonNo, root, seasonNode, coverOrder++)
+            }
         }
         if (out.isEmpty()) {
             for (ep in episodeNodes(root)) {
                 val seasonNo = AniziumApi.int(ep, "season", "seasonNumber", "season_number", "sNum") ?: 1
-                addEpisode(out, seen, ep, animeId, tmdb, seasonNo)
+                addEpisode(out, seen, ep, animeId, tmdb, seasonNo, root, root, coverOrder++)
             }
         }
         return out.sortedWith(compareBy<Episode> { it.season ?: 0 }.thenBy { it.episode ?: 0 })
@@ -268,6 +305,9 @@ class Anizium : MainAPI() {
         animeId: String,
         tmdb: String,
         seasonNo: Int,
+        root: JsonNode,
+        seasonNode: JsonNode,
+        coverOrder: Int,
     ) {
         val epNo = AniziumApi.int(node, "number", "episode", "episodeNumber", "episode_number", "episodeNo", "eNum") ?: 0
         val epId = AniziumApi.text(node, "ID", "id", "episodeId", "episode_id")
@@ -289,7 +329,7 @@ class Anizium : MainAPI() {
             name = title
             episode = epNo
             season = seasonNo
-            posterUrl = thumbnail
+            posterUrl = episodeCover(root, seasonNode, node, seasonNo, epNo, coverOrder) ?: thumbnail
         })
     }
 
