@@ -294,7 +294,7 @@ class Anizium : MainAPI() {
             name = title
             episode = epNo
             season = seasonNo
-            description = description
+            this.description = description
             posterUrl = thumbnail
         })
     }
