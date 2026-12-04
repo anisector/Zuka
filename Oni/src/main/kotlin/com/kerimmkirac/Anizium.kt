@@ -276,10 +276,15 @@ class Anizium : MainAPI() {
         val title = AniziumApi.text(
             node, "name_tr", "nameTr", "name", "title", "episodeTitle", "episode_name", "epName",
         ) ?: "Bölüm $epNo"
+        val description = AniziumApi.text(
+            node, "epOverview", "ep_overview", "episodeOverview", "episode_overview",
+            "overview", "description", "synopsis", "summary", "plot",
+        )
         val ref = EpisodeRef(animeId, tmdb, seasonNo, epNo, epId, false)
         val thumbnail = normalizeImageUrl(
             AniziumApi.text(
                 node,
+                "epThumb", "ep_thumb", "episodeThumb", "episode_thumb", "episodePoster", "episode_poster",
                 "thumbnailUrl", "thumbnail_url", "thumbnail", "episodeThumbnail", "episode_thumbnail",
                 "episodeImage", "episode_image", "imageUrl", "image_url", "image", "posterUrl", "poster_url",
                 "poster", "stillUrl", "still_url", "still", "coverUrl", "cover_url", "cover",
@@ -289,6 +294,7 @@ class Anizium : MainAPI() {
             name = title
             episode = epNo
             season = seasonNo
+            description = description
             posterUrl = thumbnail
         })
     }
