@@ -42,8 +42,8 @@ class AniziumParsingTest {
         val series = EpisodeRef("12345", "", 2, 7, null, false)
         assertEquals(
             listOf(
-                "/anime/source?id=12345&site=main&admin=true&season=2&episode=7&server=1",
-                "/anime/source?id=12345&site=main&admin=true&season=2&episode=7&server=2",
+                "/anime/source?id=12345&site=main&plan=&season=2&episode=7&server=1",
+                "/anime/source?id=12345&site=main&plan=&season=2&episode=7&server=2",
             ),
             provider.sourcePaths(series),
         )
@@ -51,8 +51,8 @@ class AniziumParsingTest {
         val movie = EpisodeRef("67890", "", 1, 1, null, true)
         assertEquals(
             listOf(
-                "/anime/source?id=67890&site=main&admin=true&server=1",
-                "/anime/source?id=67890&site=main&admin=true&server=2",
+                "/anime/source?id=67890&site=main&plan=&server=1",
+                "/anime/source?id=67890&site=main&plan=&server=2",
             ),
             provider.sourcePaths(movie),
         )
