@@ -393,7 +393,7 @@ class Anizium : MainAPI() {
     internal fun sourcePaths(ref: EpisodeRef): List<String> {
         val id = AniziumApi.encode(ref.animeId)
         val episodeParams = if (ref.movie) "" else "&season=${ref.season}&episode=${ref.episode}"
-        val base = "/anime/source?id=$id&site=main&admin=true"
+        val base = "/anime/source?id=$id&site=main&plan="
         return listOf("1", "2").map { server -> "$base$episodeParams&server=$server" }
     }
 
