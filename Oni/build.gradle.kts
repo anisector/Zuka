@@ -1,5 +1,5 @@
 // v38: official API host priority, home sections and multi-server source requests.
-version = 38
+version = 39
 cloudstream {
     description = "Anizium provider - official API host, home/catalog parsing and multi-server playback sources"
     authors = listOf("kerimmkirac", "ByAyzen", "anisector")
