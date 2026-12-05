@@ -358,8 +358,9 @@ class Anizium : MainAPI() {
 
         // WioAnime's working Anizium provider requests both source pools explicitly.
         for (path in sourcePaths(ref)) {
-            val node = AniziumApi.getJson(path) ?: continue
-            if (emitApiSources(node, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+            for (node in AniziumApi.getJsonCandidates(path)) {
+                if (emitApiSources(node, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+            }
         }
 
         // The official 2.1.0 app also exposes bulk-source; keep it as a second source path
@@ -371,8 +372,9 @@ class Anizium : MainAPI() {
             "/anime/bulk-source?id=$encodedAnimeId&site=main&admin=true$episodeParams",
         )
         for (path in bulkPaths) {
-            val node = AniziumApi.getJson(path) ?: continue
-            if (emitApiSources(node, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+            for (node in AniziumApi.getJsonCandidates(path)) {
+                if (emitApiSources(node, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+            }
         }
 
         // Older API deployments sometimes accept the episode ID instead of the anime ID.
@@ -383,8 +385,9 @@ class Anizium : MainAPI() {
                 "/anime/bulk-source?id=$episodeId&season=${ref.season}&episode=${ref.episode}",
             )
             for (path in legacyPaths) {
-                val node = AniziumApi.getJson(path) ?: continue
-                if (emitApiSources(node, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+                for (node in AniziumApi.getJsonCandidates(path)) {
+                    if (emitApiSources(node, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+                }
             }
         }
         return emitted
