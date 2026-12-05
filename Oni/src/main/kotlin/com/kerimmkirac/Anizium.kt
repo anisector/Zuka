@@ -358,8 +358,9 @@ class Anizium : MainAPI() {
 
         // WioAnime's working Anizium provider requests both source pools explicitly.
         for (path in sourcePaths(ref)) {
-            val node = AniziumApi.getJson(path) ?: continue
-            if (emitApiSources(node, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+            for (node in AniziumApi.getJsonCandidates(path)) {
+                if (emitApiSources(node, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+            }
         }
 
         // The official 2.1.0 app also exposes bulk-source; keep it as a second source path
@@ -371,8 +372,9 @@ class Anizium : MainAPI() {
             "/anime/bulk-source?id=$encodedAnimeId&site=main&admin=true$episodeParams",
         )
         for (path in bulkPaths) {
-            val node = AniziumApi.getJson(path) ?: continue
-            if (emitApiSources(node, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+            for (node in AniziumApi.getJsonCandidates(path)) {
+                if (emitApiSources(node, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+            }
         }
 
         // Older API deployments sometimes accept the episode ID instead of the anime ID.
@@ -383,8 +385,9 @@ class Anizium : MainAPI() {
                 "/anime/bulk-source?id=$episodeId&season=${ref.season}&episode=${ref.episode}",
             )
             for (path in legacyPaths) {
-                val node = AniziumApi.getJson(path) ?: continue
-                if (emitApiSources(node, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+                for (node in AniziumApi.getJsonCandidates(path)) {
+                    if (emitApiSources(node, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+                }
             }
         }
         return emitted
@@ -458,13 +461,17 @@ class Anizium : MainAPI() {
         callback: (ExtractorLink) -> Unit,
     ): Boolean {
         val root = AniziumApi.unwrap(node)
+        val rawSourceJson = AniziumApi.text(root, "sourceJson", "source_json")
+        val sourceJson = rawSourceJson?.takeIf { it.trimStart().startsWith("{") || it.trimStart().startsWith("[") }
+            ?.let { runCatching { mapper.readTree(it) }.getOrNull() }
+        val sourceRoot = sourceJson ?: root
         var emitted = false
 
-        val direct = collectArrays(root, "sources", "videos", "video_sources", "videoSources", "streams", "qualities") +
-            collectArrays(root, "items", "links", "playback_sources", "playbackSources", "playback", "files")
+        val direct = collectArrays(sourceRoot, "sources", "videos", "video_sources", "videoSources", "streams", "qualities") +
+            collectArrays(sourceRoot, "items", "links", "playback_sources", "playbackSources", "playback", "files", "serverList", "server_list")
         if (emitSourceItems(direct, "", seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
 
-        val groups = collectArrays(root, "groups", "sound_groups", "soundGroups", "audio_groups", "audioGroups", "audio", "servers")
+        val groups = collectArrays(sourceRoot, "groups", "sound_groups", "soundGroups", "audio_groups", "audioGroups", "audio", "servers", "serverList", "server_list")
         for (group in groups) {
             val sound = sourceSound(group, "")
             val items = collectArrays(
@@ -475,8 +482,8 @@ class Anizium : MainAPI() {
             if (emitSourceItem(group, sound, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
             emitSubtitles(group, sound, seenSubtitles, subtitleCallback)
         }
-        if (emitSourceItem(root, "", seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
-        emitSubtitles(root, "", seenSubtitles, subtitleCallback)
+        if (emitSourceItem(sourceRoot, "", seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
+        emitSubtitles(sourceRoot, "", seenSubtitles, subtitleCallback)
         return emitted
     }
 
@@ -515,12 +522,12 @@ class Anizium : MainAPI() {
         val sound = sourceSound(item, groupSound)
         val nested = collectArrays(
             item, "sources", "videos", "video_sources", "videoSources", "streams", "qualities",
-            "items", "links", "playback_sources", "playbackSources",
+            "items", "links", "playback_sources", "playbackSources", "serverList", "server_list",
         )
         if (nested.isNotEmpty() && emitSourceItems(nested, sound, seenLinks, seenSubtitles, subtitleCallback, callback)) emitted = true
 
         val link = AniziumApi.text(
-            item, "source_url", "sourceUrl", "playback_source_url", "playbackSourceUrl",
+            item, "source_url", "sourceUrl", "sUrl", "s_url", "playback_source_url", "playbackSourceUrl",
             "stream_url", "streamUrl", "video_url", "videoUrl", "url", "link", "src", "file", "hls", "m3u8",
         )
         if (link?.startsWith("http") == true) {

@@ -95,6 +95,37 @@ object AniziumApi {
         for (profile in officialProfiles) if (!contains(profile)) add(profile)
     }
 
+    suspend fun getJsonCandidates(path: String): List<JsonNode> {
+        if (path.startsWith("http")) {
+            val direct = mutableListOf<JsonNode>()
+            for (profile in orderedProfiles()) {
+                requestJson(path, profile, cf = true)?.let { direct.add(it) }
+            }
+            return direct.distinctBy { it.toString() }
+        }
+
+        val candidates = mutableListOf<JsonNode>()
+        // The official v2.1.0 app currently targets api.anizium.online.
+        // Try it first, then retain api.anizium.co as the WioAnime-compatible fallback.
+        for (base in listOf(ONLINE, API)) {
+            val url = "$base/${path.trimStart('/')}"
+            var found = false
+            for (profile in orderedProfiles()) {
+                val result = requestJson(url, profile, cf = true)
+                if (result != null) {
+                    candidates.add(result)
+                    found = true
+                    break
+                }
+            }
+            if (!found) {
+                val fallbackProfile = preferredProfile ?: officialProfiles.first()
+                requestJson(url, fallbackProfile, cf = false)?.let { candidates.add(it) }
+            }
+        }
+        return candidates.distinctBy { it.toString() }
+    }
+
     suspend fun getJson(path: String): JsonNode? {
         if (path.startsWith("http")) {
             for (profile in orderedProfiles()) {
